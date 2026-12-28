@@ -46,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const [headerQuery, setHeaderQuery] = useState("");
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     const tok = getToken();
@@ -53,8 +54,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.replace("/login");
     } else {
       setHasToken(true);
+      if (!localStorage.getItem("applygenz_autoapply_guide_seen")) {
+        setShowGuide(true);
+      }
     }
   }, [router]);
+
+  const dismissGuide = () => {
+    localStorage.setItem("applygenz_autoapply_guide_seen", "1");
+    setShowGuide(false);
+  };
 
   const { data: me } = useQuery({
     queryKey: ["auth-me"],
@@ -242,6 +251,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      {showGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-xs font-bold text-white">
+                  AG
+                </span>
+                <h2 className="text-base font-bold text-[var(--fg)]">How Auto-Apply Works</h2>
+              </div>
+              <button onClick={dismissGuide} aria-label="Close guide" className="rounded-lg p-1 hover:bg-[var(--muted)]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ol className="mt-4 list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-[var(--fg-secondary)]">
+              <li>
+                <strong>Upload &amp; Validate Resume:</strong> Go to <strong>Resume Manager</strong> so ApplyGenZ extracts your skills and shows only jobs relevant to your domain.
+              </li>
+              <li>
+                <strong>Auto-Apply &amp; Bulk Apply (Up to 30):</strong> Supported direct roles submit automatically. For external sites (LinkedIn, Internshala, Wellfound, company pages), ApplyGenZ prepares your details and opens the verified job link so you can apply manually.
+              </li>
+              <li>
+                <strong>1-Click Form Fill:</strong> Review your mapped profile fields in <strong>Auto Apply</strong> / <strong>Bulk Apply</strong> (or load the optional Chrome extension from <code className="rounded bg-[var(--muted)] px-1">extension/</code>) before clicking Submit on external sites.
+              </li>
+            </ol>
+            <div className="mt-5 flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+              <Link
+                href="/resumes"
+                onClick={dismissGuide}
+                className="rounded-lg border border-[var(--border)] px-3.5 py-2 text-xs font-medium text-[var(--fg)] hover:bg-[var(--muted)]"
+              >
+                Upload Resume
+              </Link>
+              <button
+                onClick={dismissGuide}
+                className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)]"
+              >
+                Got It, Let&apos;s Start
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

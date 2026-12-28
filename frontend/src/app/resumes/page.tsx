@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileText, Sparkles, Star, Trash2, Upload } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { useToast } from "@/components/providers";
 import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { apiFetch, getToken } from "@/lib/api";
 
@@ -27,6 +28,7 @@ interface ResumeItem {
 
 export default function ResumesPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [msg, setMsg] = useState("");
   const { data: resumes } = useQuery({
     queryKey: ["resumes"],
@@ -45,13 +47,21 @@ export default function ResumesPage() {
       qc.invalidateQueries({ queryKey: ["resumes"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
       setMsg("Resume uploaded, parsed, and classified!");
+      toast({ title: "Resume uploaded", description: "Parsed and classified for your job feed.", tone: "success" });
     },
-    onError: (err: Error) => setMsg(err.message),
+    onError: (err: Error) => {
+      setMsg(err.message);
+      toast({ title: "Upload failed", description: err.message, tone: "error" });
+    },
   });
 
   const primaryMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/resumes/${id}/set-primary`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["resumes"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["resumes"] });
+      toast({ title: "Primary resume updated", tone: "success" });
+    },
+    onError: (err: Error) => toast({ title: "Failed to set primary resume", description: err.message, tone: "error" }),
   });
 
   const optimizeMut = useMutation({
@@ -60,12 +70,21 @@ export default function ResumesPage() {
         method: "POST",
         body: JSON.stringify({}),
       }),
-    onSuccess: (res) => setMsg(`ATS Readability Score: ${res.ats_score}/100 — ${res.suggestions.join(" ")}`),
+    onSuccess: (res) => {
+      const text = `ATS Readability Score: ${res.ats_score}/100 — ${res.suggestions.join(" ")}`;
+      setMsg(text);
+      toast({ title: `ATS Score: ${res.ats_score}/100`, description: res.suggestions[0] || "Optimization complete.", tone: "info" });
+    },
+    onError: (err: Error) => toast({ title: "Optimization failed", description: err.message, tone: "error" }),
   });
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/resumes/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["resumes"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["resumes"] });
+      toast({ title: "Resume deleted", tone: "success" });
+    },
+    onError: (err: Error) => toast({ title: "Delete failed", description: err.message, tone: "error" }),
   });
 
   const handleDownload = async (id: string, filename: string) => {

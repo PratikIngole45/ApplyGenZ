@@ -5,11 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, Layers, RefreshCw, Search } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { JobCard, JobFeedItem } from "@/components/job-card";
+import { useToast } from "@/components/providers";
 import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 
 export default function DiscoverJobsPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [q, setQ] = useState("");
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -42,14 +44,23 @@ export default function DiscoverJobsPage() {
     mutationFn: () => apiFetch<{ inserted: number }>("/jobs/sync", { method: "POST" }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["jobs-feed"] });
-      setStatusMsg(`Synced live job sources (${res.inserted} new real opportunities added).`);
+      const message = `Synced live job sources (${res.inserted} new real opportunities added).`;
+      setStatusMsg(message);
+      toast({ title: "Sources synced", description: message, tone: "success" });
     },
-    onError: (err: Error) => setStatusMsg(err.message),
+    onError: (err: Error) => {
+      setStatusMsg(err.message);
+      toast({ title: "Sync failed", description: err.message, tone: "error" });
+    },
   });
 
   const saveMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/jobs/${id}/save`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["jobs-feed"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs-feed"] });
+      toast({ title: "Saved status updated", tone: "success" });
+    },
+    onError: (err: Error) => toast({ title: "Could not update saved job", description: err.message, tone: "error" }),
   });
 
   const applyMut = useMutation({
@@ -62,8 +73,14 @@ export default function DiscoverJobsPage() {
           confirm_submission: true,
         }),
       }),
-    onSuccess: () => setStatusMsg("Application processed! Check My Applications for status."),
-    onError: (err: Error) => setStatusMsg(err.message),
+    onSuccess: () => {
+      setStatusMsg("Application processed! Check My Applications for status.");
+      toast({ title: "Application processed", description: "Check My Applications for status.", tone: "success" });
+    },
+    onError: (err: Error) => {
+      setStatusMsg(err.message);
+      toast({ title: "Application error", description: err.message, tone: "error" });
+    },
   });
 
   const bulkMut = useMutation({
@@ -75,7 +92,9 @@ export default function DiscoverJobsPage() {
     onSuccess: () => {
       setSelected([]);
       setStatusMsg("Bulk Apply batch launched! View live progress in Bulk Apply.");
+      toast({ title: "Bulk Apply launched", description: "View live progress in Bulk Apply.", tone: "success" });
     },
+    onError: (err: Error) => toast({ title: "Bulk Apply failed", description: err.message, tone: "error" }),
   });
 
   const toggleSelect = (id: string) => {

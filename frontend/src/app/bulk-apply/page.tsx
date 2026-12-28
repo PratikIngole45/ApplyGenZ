@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Edit3, ExternalLink, Layers, Pause, Play, RotateCcw, SkipForward, X, XCircle, Zap } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { useToast } from "@/components/providers";
 import { formatCompensation, JobFeedItem } from "@/components/job-card";
 import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
@@ -44,6 +45,7 @@ interface MappedField {
 
 export default function BulkApplyPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [selected, setSelected] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [activeRunner, setActiveRunner] = useState<{ batchId: string; item: BatchItem } | null>(null);
@@ -151,9 +153,9 @@ export default function BulkApplyPage() {
       }),
     onSuccess: (b) => {
       setSelected([]);
-      setMsg(
-        `Batch ${b.id.slice(0, 8)} finished: ${b.submitted_count} submitted, ${b.awaiting_action_count} awaiting user action, ${b.skipped_count} skipped, ${b.failed_count} failed.`
-      );
+      const summary = `Batch ${b.id.slice(0, 8)} finished: ${b.submitted_count} submitted, ${b.awaiting_action_count} awaiting user action, ${b.skipped_count} skipped, ${b.failed_count} failed.`;
+      setMsg(summary);
+      toast({ title: "Bulk Apply batch updated", description: summary, tone: b.failed_count > 0 ? "warning" : "success" });
       qc.invalidateQueries({ queryKey: ["batches"] });
       qc.invalidateQueries({ queryKey: ["applications"] });
       const firstAwaiting = b.items.find((i) => i.status === "awaiting_user_action");
@@ -163,13 +165,20 @@ export default function BulkApplyPage() {
         setActiveRunner(null);
       }
     },
-    onError: (err: Error) => setMsg(err.message),
+    onError: (err: Error) => {
+      setMsg(err.message);
+      toast({ title: "Batch launch failed", description: err.message, tone: "error" });
+    },
   });
 
   const actionMut = useMutation({
     mutationFn: ({ id, action }: { id: string; action: string }) =>
       apiFetch(`/batches/${id}/${action}`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["batches"] }),
+    onSuccess: (_res, vars) => {
+      qc.invalidateQueries({ queryKey: ["batches"] });
+      toast({ title: `Batch ${vars.action}ed`, tone: "info" });
+    },
+    onError: (err: Error) => toast({ title: "Batch action failed", description: err.message, tone: "error" }),
   });
 
   const saveMissingMut = useMutation({

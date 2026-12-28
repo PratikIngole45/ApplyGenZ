@@ -4,10 +4,12 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/app-shell";
 import { JobCard, JobFeedItem } from "@/components/job-card";
+import { useToast } from "@/components/providers";
 import { apiFetch } from "@/lib/api";
 
 export default function RecommendedJobsPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [msg, setMsg] = useState("");
   const [page, setPage] = useState(1);
   const { data } = useQuery({
@@ -17,7 +19,11 @@ export default function RecommendedJobsPage() {
 
   const saveMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/jobs/${id}/save`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["recommended-jobs"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["recommended-jobs"] });
+      toast({ title: "Saved status updated", tone: "success" });
+    },
+    onError: (err: Error) => toast({ title: "Could not save job", description: err.message, tone: "error" }),
   });
 
   const applyMut = useMutation({
@@ -30,8 +36,14 @@ export default function RecommendedJobsPage() {
           confirm_submission: true,
         }),
       }),
-    onSuccess: () => setMsg("Application recorded! View status in My Applications."),
-    onError: (err: Error) => setMsg(err.message),
+    onSuccess: () => {
+      setMsg("Application recorded! View status in My Applications.");
+      toast({ title: "Application recorded", description: "View status in My Applications.", tone: "success" });
+    },
+    onError: (err: Error) => {
+      setMsg(err.message);
+      toast({ title: "Application error", description: err.message, tone: "error" });
+    },
   });
 
   return (

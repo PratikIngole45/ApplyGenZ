@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/app-shell";
+import { useToast } from "@/components/providers";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { ExternalLink, KeyRound, ShieldCheck, X } from "lucide-react";
@@ -19,8 +20,27 @@ interface JobSourceStatus {
   access_needed?: string | null;
 }
 
+const TOP_15_KEYS = [
+  "linkedin_jobs",
+  "internshala",
+  "indeed_india",
+  "naukri",
+  "wellfound",
+  "cutshort",
+  "unstop",
+  "aicte_internship",
+  "foundit",
+  "freshersworld",
+  "instahyre",
+  "hirist",
+  "remoteok_public",
+  "weworkremotely",
+  "yc_jobs",
+];
+
 export default function SettingsPage() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const { data: profile } = useQuery({
     queryKey: ["profile"],
     queryFn: () =>
@@ -78,8 +98,12 @@ export default function SettingsPage() {
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["jobs-feed"] });
       setMsg("Profile, domain & preferences saved. Job feed refreshed.");
+      toast({ title: "Preferences saved", description: "Your job feed has been refreshed.", tone: "success" });
     },
-    onError: (err: Error) => setMsg(err.message),
+    onError: (err: Error) => {
+      setMsg(err.message);
+      toast({ title: "Save failed", description: err.message, tone: "error" });
+    },
   });
 
   const exportData = async () => {
@@ -91,6 +115,7 @@ export default function SettingsPage() {
     a.download = "applygenz-profile-export.json";
     a.click();
     URL.revokeObjectURL(url);
+    toast({ title: "Profile data exported", description: "Downloaded applygenz-profile-export.json", tone: "success" });
   };
 
   return (
@@ -149,7 +174,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-base font-semibold text-[var(--fg)]">Universal Job Source Registry ({sources?.length ?? 0} Sources)</h2>
               <p className="mt-1 text-xs text-[var(--muted-fg)]">
-                ApplyGenZ clearly distinguishes live fetching connectors from registered portals awaiting official API/OAuth access.
+                Live ACTIVE feeds sync automatically. Next are the <strong>Top 15 most visited portals</strong> (first <strong>10</strong> are essential for Indian jobs &amp; internships).
               </p>
             </div>
             <select
@@ -169,35 +194,51 @@ export default function SettingsPage() {
           <div className="mt-4 max-h-96 divide-y divide-[var(--border)] overflow-y-auto pr-1">
             {(sources || [])
               .filter((s) => sourceCat === "all" || s.category === sourceCat)
-              .map((s) => (
-                <div key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
-                  <div>
-                    <p className="font-semibold text-[var(--fg)]">
-                      {s.base_url ? (
-                        <a href={s.base_url} target="_blank" rel="noreferrer" className="hover:text-[var(--primary)] hover:underline">
-                          {s.name}
-                        </a>
-                      ) : (
-                        s.name
-                      )}
-                    </p>
-                    <p className="text-[var(--muted-fg)]">
-                      {s.discovery} · Apply Mode: {s.apply_mode}
-                    </p>
-                    {s.access_needed && <p className="mt-0.5 text-[11px] text-[var(--muted-fg)]">{s.access_needed}</p>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={s.status === "fetching_jobs" || s.status === "connected" ? "success" : s.status === "needs_api_key" ? "warning" : "neutral"}>
-                      {s.status.replace(/_/g, " ").toUpperCase()}
-                    </Badge>
-                    {s.status !== "fetching_jobs" && (
+              .slice()
+              .sort((a, b) => {
+                const aActive = a.status === "fetching_jobs" || a.status === "connected" ? 0 : 1;
+                const bActive = b.status === "fetching_jobs" || b.status === "connected" ? 0 : 1;
+                if (aActive !== bActive) return aActive - bActive;
+                const aIdx = TOP_15_KEYS.indexOf(a.key);
+                const bIdx = TOP_15_KEYS.indexOf(b.key);
+                const aRank = aIdx === -1 ? 999 : aIdx;
+                const bRank = bIdx === -1 ? 999 : bIdx;
+                if (aRank !== bRank) return aRank - bRank;
+                return a.name.localeCompare(b.name);
+              })
+              .map((s) => {
+                const topIdx = TOP_15_KEYS.indexOf(s.key);
+                return (
+                  <div key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-semibold text-[var(--fg)]">
+                          {s.base_url ? (
+                            <a href={s.base_url} target="_blank" rel="noreferrer" className="hover:text-[var(--primary)] hover:underline">
+                              {s.name}
+                            </a>
+                          ) : (
+                            s.name
+                          )}
+                        </p>
+                        {topIdx >= 0 && topIdx < 10 && <Badge tone="purple">TOP 10 PRIORITY</Badge>}
+                        {topIdx >= 10 && topIdx < 15 && <Badge tone="neutral">TOP 15</Badge>}
+                      </div>
+                      <p className="text-[var(--muted-fg)]">
+                        {s.discovery} · Apply Mode: {s.apply_mode}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={s.status === "fetching_jobs" || s.status === "connected" ? "success" : "neutral"}>
+                        {s.status === "fetching_jobs" || s.status === "connected" ? "ACTIVE" : "EXTERNAL"}
+                      </Badge>
                       <Button variant="outline" size="sm" onClick={() => setConnectSource(s)}>
-                        How to Connect
+                        How to Use
                       </Button>
-                    )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </Card>
 
@@ -207,7 +248,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-[var(--primary)]" />
-                  <h3 className="text-base font-bold text-[var(--fg)]">Connect {connectSource.name}</h3>
+                  <h3 className="text-base font-bold text-[var(--fg)]">How to Apply on {connectSource.name}</h3>
                 </div>
                 <button onClick={() => setConnectSource(null)} className="rounded-lg p-1 hover:bg-[var(--muted)]">
                   <X className="h-4 w-4" />
@@ -215,25 +256,13 @@ export default function SettingsPage() {
               </div>
               <div className="mt-4 space-y-3 text-xs leading-relaxed text-[var(--fg-secondary)]">
                 <p>
-                  <strong>Current Status:</strong> {connectSource.status.replace(/_/g, " ").toUpperCase()} ({connectSource.discovery})
+                  <strong>Status:</strong> {connectSource.status === "fetching_jobs" || connectSource.status === "connected" ? "Active & Syncing" : "External Portal (Assisted Handoff)"}
                 </p>
-                {connectSource.access_needed && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-700/50 dark:bg-amber-500/10 dark:text-amber-300">
-                    {connectSource.access_needed}
-                  </p>
-                )}
-                {connectSource.key === "adzuna_api" || connectSource.key === "jsearch_api" ? (
-                  <ol className="list-decimal space-y-1.5 pl-4">
-                    <li><strong>For Candidates:</strong> No action needed on your end—if your platform admin has enabled this aggregator, jobs sync automatically when you click <strong>Sync Sources</strong> in Discover Jobs.</li>
-                    <li><strong>For Platform Admins:</strong> Add <code className="rounded bg-[var(--muted)] px-1 py-0.5">{connectSource.key === "adzuna_api" ? "ADZUNA_APP_ID & ADZUNA_APP_KEY" : "RAPIDAPI_KEY"}</code> in <code className="rounded bg-[var(--muted)] px-1 py-0.5">backend/.env</code> and restart the backend.</li>
-                  </ol>
-                ) : (
-                  <ol className="list-decimal space-y-1.5 pl-4">
-                    <li><strong>{connectSource.name}</strong> requires official Partner OAuth approval or does not provide a public job-sync API.</li>
-                    <li><strong>What you can do right now:</strong> Keep your resume uploaded &amp; validated in <strong>Resume Manager</strong>—live feeds from <strong>Remotive, Remote OK, Himalayas, Arbeitnow &amp; Greenhouse</strong> already sync automatically.</li>
-                    <li>To apply directly on <strong>{connectSource.name}</strong>, click <strong>Open {connectSource.name}</strong> below; ApplyGenZ never scrapes restricted portals or asks for your portal password.</li>
-                  </ol>
-                )}
+                <ol className="list-decimal space-y-1.5 pl-4">
+                  <li>Keep your resume uploaded and profile validated in <strong>Resume Manager</strong>.</li>
+                  <li>Click <strong>Open {connectSource.name}</strong> below to browse or complete your application on their official site.</li>
+                  <li>If you&apos;ve loaded the optional <strong>ApplyGenZ Extension</strong> in Chrome (<code className="rounded bg-[var(--muted)] px-1">chrome://extensions</code>), click it to auto-fill form fields; otherwise copy your mapped details from <strong>Auto Apply</strong>.</li>
+                </ol>
                 <div className="flex items-center gap-2 pt-2 text-[11px] text-[var(--muted-fg)]">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   <span>Your third-party passwords are never requested or stored.</span>

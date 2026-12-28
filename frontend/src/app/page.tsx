@@ -443,13 +443,12 @@ export default function LandingPage() {
             <p className="text-sm font-semibold text-[var(--primary)]">Questions</p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Things job seekers ask first.</h2>
           </div>
-          <div className="mt-10 space-y-3">
+          <div data-reveal className="mt-10 space-y-3">
             {FAQS.map((item, i) => {
               const open = openFaq === i;
               return (
                 <div
                   key={item.q}
-                  data-reveal
                   className={`overflow-hidden rounded-xl border transition ${open ? "border-[var(--primary)]/40 bg-[var(--card)] shadow-[var(--shadow-md)]" : "border-[var(--border)] bg-[var(--card)]"}`}
                 >
                   <button

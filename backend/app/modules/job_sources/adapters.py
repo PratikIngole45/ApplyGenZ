@@ -485,6 +485,12 @@ class JSearchAggregatorAdapter(BaseJobAdapter):
 
         if not settings.RAPIDAPI_KEY:
             return []
+        queries = [
+            "software developer intern india",
+            "python full stack developer fresher india",
+            "ai ml intern remote",
+        ]
+        all_items: list = []
         try:
             with httpx.Client(
                 timeout=15.0,
@@ -493,14 +499,22 @@ class JSearchAggregatorAdapter(BaseJobAdapter):
                     "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
                 },
             ) as client:
-                resp = client.get("https://jsearch.p.rapidapi.com/search?query=software%20developer%20intern%20india&num_pages=2")
-                resp.raise_for_status()
-                data = resp.json()
+                for q in queries:
+                    resp = client.get(
+                        "https://jsearch.p.rapidapi.com/search-v2",
+                        params={"query": q},
+                    )
+                    if resp.status_code == 200:
+                        payload_data = resp.json().get("data")
+                        if isinstance(payload_data, dict):
+                            all_items.extend(payload_data.get("jobs") or [])
+                        elif isinstance(payload_data, list):
+                            all_items.extend(payload_data)
         except Exception:
             return []
 
         results: List[NormalizedJob] = []
-        for item in (data.get("data") or [])[:limit]:
+        for item in all_items[:limit]:
             title = item.get("job_title", "Role")
             desc = _strip_html(item.get("job_description", title))
             skills = _extract_skills_from_text(f"{title} {desc}")
@@ -525,13 +539,66 @@ class JSearchAggregatorAdapter(BaseJobAdapter):
         return results
 
 
+class WeWorkRemotelyRSSAdapter(BaseJobAdapter):
+    """Fetches real remote programming jobs from We Work Remotely's official public RSS feed."""
+
+    adapter_key = "weworkremotely"
+    source_name = "We Work Remotely"
+    job_discovery_authorized = True
+    direct_apply_authorized = False
+    assisted_apply_supported = True
+
+    def fetch_jobs(self, limit: int = 50) -> List[NormalizedJob]:
+        import xml.etree.ElementTree as ET
+
+        url = "https://weworkremotely.com/categories/remote-programming-jobs.rss"
+        try:
+            with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+                resp = client.get(url)
+                resp.raise_for_status()
+                root = ET.fromstring(resp.text)
+        except Exception:
+            return []
+
+        results: List[NormalizedJob] = []
+        for item in root.findall(".//item")[:limit]:
+            raw_title = (item.findtext("title") or "Remote Developer").strip()
+            company, title = ("Company", raw_title)
+            if ":" in raw_title:
+                parts = raw_title.split(":", 1)
+                company, title = parts[0].strip(), parts[1].strip()
+            link = (item.findtext("link") or "https://weworkremotely.com").strip()
+            desc = _strip_html(item.findtext("description") or title)
+            skills = _extract_skills_from_text(f"{title} {desc}")
+            emp_type = "internship" if "intern" in title.lower() else "full_time"
+            results.append(
+                NormalizedJob(
+                    external_job_id=link,
+                    title=title,
+                    company=company,
+                    description=desc[:4000],
+                    original_url=link,
+                    required_skills=skills,
+                    employment_type=emp_type,
+                    work_mode="remote",
+                    location="Remote",
+                    application_method="external",
+                    posted_at=datetime.now(timezone.utc),
+                )
+            )
+        return results
+
+
 LIVE_ADAPTER_KEYS = [
     "remotive_public",
     "remoteok_public",
     "himalayas_public",
+    "weworkremotely",
     "arbeitnow_public",
     "greenhouse_public",
     "greenhouse_figma",
+    "greenhouse_gitlab",
+    "greenhouse_cloudflare",
     "adzuna_api",
     "jsearch_api",
 ]
@@ -540,9 +607,12 @@ ADAPTER_REGISTRY: Dict[str, BaseJobAdapter] = {
     "remotive_public": RemotivePublicAdapter(),
     "remoteok_public": RemoteOKPublicAdapter(),
     "himalayas_public": HimalayasPublicAdapter(),
+    "weworkremotely": WeWorkRemotelyRSSAdapter(),
     "arbeitnow_public": ArbeitnowPublicAdapter(),
     "greenhouse_public": GreenhousePublicAdapter("stripe"),
     "greenhouse_figma": GreenhousePublicAdapter("figma"),
+    "greenhouse_gitlab": GreenhousePublicAdapter("gitlab"),
+    "greenhouse_cloudflare": GreenhousePublicAdapter("cloudflare"),
     "adzuna_api": AdzunaAggregatorAdapter(),
     "jsearch_api": JSearchAggregatorAdapter(),
     "mock_dev": MockDevJobAdapter(),

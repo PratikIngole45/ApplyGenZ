@@ -61,7 +61,7 @@ UNIVERSAL_SOURCES: List[SourceDefinition] = [
 
     # 4. Remote job platforms (34-44)
     SourceDefinition("remoteok_public", "Remote OK", "https://remoteok.com/", "remote_platform", "fetching_jobs", True, False, False, 60, "Official public JSON job feed"),
-    SourceDefinition("weworkremotely", "We Work Remotely", "https://weworkremotely.com/", "remote_platform", "registered", False, False, False, 30, "RSS/partner feed; external handoff"),
+    SourceDefinition("weworkremotely", "We Work Remotely", "https://weworkremotely.com/", "remote_platform", "fetching_jobs", True, False, False, 60, "Official public programming RSS feed"),
     SourceDefinition("remotive_public", "Remotive", "https://remotive.com/", "remote_platform", "fetching_jobs", True, False, False, 60, "Official public Remotive Jobs API (software-dev)"),
     SourceDefinition("himalayas_public", "Himalayas", "https://himalayas.app/jobs", "remote_platform", "fetching_jobs", True, False, False, 60, "Official public Himalayas Jobs API"),
     SourceDefinition("workingnomads", "Working Nomads", "https://www.workingnomads.com/jobs", "remote_platform", "registered", False, False, False, 30, "Public feed integration planned"),
@@ -113,6 +113,8 @@ UNIVERSAL_SOURCES: List[SourceDefinition] = [
     SourceDefinition("arbeitnow_public", "Arbeitnow", "https://www.arbeitnow.com/", "remote_platform", "fetching_jobs", True, False, False, 60, "Official public Arbeitnow Job Board API"),
     SourceDefinition("greenhouse_public", "Greenhouse (Stripe)", "https://boards.greenhouse.io/stripe", "company_career", "fetching_jobs", True, False, False, 60, "Official public Greenhouse Board API"),
     SourceDefinition("greenhouse_figma", "Greenhouse (Figma)", "https://boards.greenhouse.io/figma", "company_career", "fetching_jobs", True, False, False, 60, "Official public Greenhouse Board API"),
+    SourceDefinition("greenhouse_gitlab", "Greenhouse (GitLab)", "https://boards.greenhouse.io/gitlab", "company_career", "fetching_jobs", True, False, False, 60, "Official public Greenhouse Board API"),
+    SourceDefinition("greenhouse_cloudflare", "Greenhouse (Cloudflare)", "https://boards.greenhouse.io/cloudflare", "company_career", "fetching_jobs", True, False, False, 60, "Official public Greenhouse Board API"),
     SourceDefinition("adzuna_api", "Adzuna Job Aggregator", "https://www.adzuna.in/", "indian_portal", "connected", True, False, False, 60, "Authorized API (requires ADZUNA_APP_ID & ADZUNA_APP_KEY)"),
 ]
 
