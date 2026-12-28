@@ -1,7 +1,8 @@
+import json
 import secrets
 from pathlib import Path
-from typing import List
-from pydantic import model_validator
+from typing import List, Union
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,7 +26,7 @@ class Settings(BaseSettings):
     S3_ENDPOINT_URL: str = ""
     S3_BUCKET_NAME: str = "applygenz-resumes"
 
-    CORS_ORIGINS: List[str] = ["http://localhost:3000"]
+    CORS_ORIGINS: Union[List[str], str] = ["http://localhost:3000"]
     LLM_API_KEY: str = ""
     ADZUNA_APP_ID: str = ""
     ADZUNA_APP_KEY: str = ""
@@ -37,6 +38,22 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, v: Union[List[str], str]) -> List[str]:
+        if isinstance(v, list):
+            return [str(x).strip().rstrip("/") for x in v if str(x).strip()]
+        if isinstance(v, str):
+            s = v.strip()
+            if not s:
+                return ["http://localhost:3000"]
+            if s.startswith("["):
+                parsed = json.loads(s)
+                if isinstance(parsed, list):
+                    return [str(x).strip().rstrip("/") for x in parsed if str(x).strip()]
+            return [item.strip().rstrip("/") for item in s.split(",") if item.strip()]
+        return ["http://localhost:3000"]
 
     @model_validator(mode="after")
     def _validate_secrets(self) -> "Settings":
