@@ -211,7 +211,7 @@ export default function LandingPage() {
       {/* ---------- Hero ---------- */}
       <section className="relative overflow-hidden">
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-[0.35] [mask-image:radial-gradient(ellipse_at_center,black,transparent_72%)]" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pt-8 pb-14 lg:grid-cols-[1.05fr_0.95fr] lg:pt-10 lg:pb-20">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-medium text-[var(--fg-secondary)] shadow-[var(--shadow-sm)]">
               <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -495,13 +495,62 @@ export default function LandingPage() {
       </section>
 
       {/* ---------- Footer ---------- */}
-      <footer className="border-t border-[var(--border)] py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 sm:flex-row">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-[10px] font-bold text-white">AG</span>
-            ApplyGenZ
+      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto max-w-6xl px-6 py-12">
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--fg)]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-[10px] font-bold text-white">
+                  AG
+                </span>
+                ApplyGenZ
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--muted-fg)]">
+                Resume First. Relevant Jobs Only. Smarter Applications for students, freshers, and professionals.
+              </p>
+              <p className="text-[11px] text-[var(--muted-fg)]">
+                DPDP Act aligned · Zero third-party password storage.
+              </p>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg)]">Product</h4>
+              <ul className="mt-3 space-y-2 text-xs text-[var(--muted-fg)]">
+                <li><a href="#how" className="hover:text-[var(--fg)]">How It Works</a></li>
+                <li><a href="#features" className="hover:text-[var(--fg)]">Features</a></li>
+                <li><a href="#pricing" className="hover:text-[var(--fg)]">Pricing</a></li>
+                <li><a href="#faq" className="hover:text-[var(--fg)]">FAQ</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg)]">Platform</h4>
+              <ul className="mt-3 space-y-2 text-xs text-[var(--muted-fg)]">
+                <li><Link href="/jobs" className="hover:text-[var(--fg)]">Discover Jobs</Link></li>
+                <li><Link href="/bulk-apply" className="hover:text-[var(--fg)]">Bulk Apply Engine</Link></li>
+                <li><Link href="/resumes" className="hover:text-[var(--fg)]">Resume Manager</Link></li>
+                <li><Link href="/assistant" className="hover:text-[var(--fg)]">AI Career Assistant</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg)]">Account &amp; Legal</h4>
+              <ul className="mt-3 space-y-2 text-xs text-[var(--muted-fg)]">
+                <li><Link href="/register" className="hover:text-[var(--fg)]">Create Account</Link></li>
+                <li><Link href="/login" className="hover:text-[var(--fg)]">Sign In</Link></li>
+                <li><Link href="/privacy" className="hover:text-[var(--fg)]">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-[var(--fg)]">Terms of Service</Link></li>
+              </ul>
+            </div>
           </div>
-          <p className="text-xs text-[var(--muted-fg)]">© {new Date().getFullYear()} ApplyGenZ. Resume first. Relevant jobs only.</p>
+
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--border)] pt-6 text-xs text-[var(--muted-fg)] sm:flex-row">
+            <p>© {new Date().getFullYear()} ApplyGenZ. All rights reserved.</p>
+            <p className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Authorized integrations · No scraping or CAPTCHA bypass
+            </p>
+          </div>
         </div>
       </footer>
     </div>

@@ -15,7 +15,7 @@ ApplyGenZ is an AI-powered resume-based job discovery, intelligent matching, and
 ### Backend
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+npm run dev
 ```
 
 ### Frontend
@@ -27,5 +27,5 @@ npm run dev
 ### Automated Tests
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest -v
+npm test
 ```
