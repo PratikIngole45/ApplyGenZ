@@ -1,8 +1,52 @@
+import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from app.modules.classification.taxonomy import CAREER_TAXONOMY
+
+_EXP_RANGE_RE = re.compile(
+    r"(?:minimum|min\.?|at least)?\s*(\d{1,2})\s*(?:\+|to|-|–)?\s*(?:\d{1,2})?\s*(?:years?|yrs?)\s*(?:of\s+)?(?:experience|exp)?",
+    re.IGNORECASE,
+)
+_SENIOR_TITLE_RE = re.compile(r"\b(senior|sr\.?|staff|principal|architect|lead|manager|director|vp)\b", re.IGNORECASE)
+_FRESHER_RE = re.compile(r"\b(fresher|entry[\s-]level|intern|internship|trainee|graduate|0[\s-]1\s*(?:yr|year))\b", re.IGNORECASE)
+_CLOSED_RE = re.compile(
+    r"\b(no longer accepting applications|job has expired|applications are closed|position has been filled|this job is closed)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_required_experience_years(job_title: str, job_description: str) -> float:
+    """Extract minimum required years of experience from title/description (0.0 for fresher/intern)."""
+    title_l = (job_title or "").lower()
+    if _FRESHER_RE.search(title_l):
+        return 0.0
+    text = f"{job_title} {job_description[:1500]}"
+    years: List[float] = []
+    for m in _EXP_RANGE_RE.finditer(text):
+        val = int(m.group(1))
+        if 0 <= val <= 20:
+            years.append(float(val))
+    if years:
+        return min(years) if 0.0 in years else max(min(years), 0.0)
+    if _SENIOR_TITLE_RE.search(title_l):
+        return 3.0
+    return 0.0
+
+
+def is_job_expired_or_closed(
+    job_title: str,
+    job_description: str,
+    application_deadline: Optional[datetime] = None,
+) -> bool:
+    if application_deadline is not None:
+        dl = application_deadline if application_deadline.tzinfo else application_deadline.replace(tzinfo=timezone.utc)
+        if dl < datetime.now(timezone.utc):
+            return True
+    combined = f"{job_title} {job_description[:1200]}"
+    return bool(_CLOSED_RE.search(combined))
 
 
 def evaluate_stage1_relevance(
@@ -13,16 +57,28 @@ def evaluate_stage1_relevance(
     job_description: str,
     job_domain_slug: Optional[str],
     job_classification_status: str,
+    candidate_exp_years: float = 0.0,
+    job_exp_min_years: float = 0.0,
+    application_deadline: Optional[datetime] = None,
 ) -> Tuple[bool, Optional[str]]:
     """
-    Stage 1: Hard Relevance Filter.
-    Never allows unclassified or out-of-domain jobs into the default feed.
+    Stage 1: Hard Relevance & Eligibility Filter.
+    Never allows unclassified, out-of-domain, expired, or experience-ineligible jobs into the default feed.
     """
+    if is_job_expired_or_closed(job_title, job_description, application_deadline):
+        return False, "Excluded: job listing is expired or no longer accepting applications"
+
     if job_classification_status == "unclassified" or not job_domain_slug:
         return False, "Excluded: job classification confidence is too low (unclassified)"
 
     if candidate_domain_slugs and job_domain_slug not in candidate_domain_slugs:
         return False, f"Excluded: job domain '{job_domain_slug}' is outside candidate domains {candidate_domain_slugs}"
+
+    effective_min_exp = max(job_exp_min_years or 0.0, extract_required_experience_years(job_title, job_description))
+    if candidate_exp_years < 1.0 and effective_min_exp >= 2.0:
+        return False, f"Excluded: requires {effective_min_exp:g}+ yrs experience; candidate is a fresher"
+    if candidate_exp_years >= 1.0 and effective_min_exp > candidate_exp_years + 2.0:
+        return False, f"Excluded: requires {effective_min_exp:g}+ yrs experience (candidate has {candidate_exp_years:g} yrs)"
 
     combined_lower = f"{job_title} {job_description}".lower()
     title_lower = job_title.lower()

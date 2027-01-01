@@ -1,13 +1,20 @@
 {
   "manifest_version": 3,
   "name": "ApplyGenZ Auto-Fill Assistant",
-  "version": "1.0.0",
-  "description": "Auto-fills job and internship application forms using your verified ApplyGenZ profile.",
+  "version": "1.1.0",
+  "description": "Clicks Apply, auto-fills verified profile details, and submits applications where permitted.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
     "http://127.0.0.1:8000/*",
     "http://localhost:8000/*",
     "https://*.onrender.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
   ],
   "action": {
     "default_popup": "popup.html",

@@ -4,20 +4,24 @@
     <meta charset="UTF-8" />
     <title>ApplyGenZ Auto-Fill</title>
     <style>
-      body { font-family: Inter, system-ui, sans-serif; width: 300px; padding: 14px; margin: 0; color: #0f172a; }
+      body { font-family: Inter, system-ui, sans-serif; width: 310px; padding: 14px; margin: 0; color: #0f172a; }
       h1 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
       .badge { background: #7c3aed; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 5px; }
       p { font-size: 12px; color: #64748b; margin: 0 0 12px; }
-      input { width: 100%; box-sizing: border-box; padding: 7px 9px; margin-bottom: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; }
+      input[type="url"], input[type="email"], input[type="password"] {
+        width: 100%; box-sizing: border-box; padding: 7px 9px; margin-bottom: 8px;
+        border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;
+      }
+      label.opt { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #334155; margin-bottom: 10px; cursor: pointer; }
       button { width: 100%; padding: 8px 10px; border: none; border-radius: 6px; background: #7c3aed; color: #fff; font-weight: 600; font-size: 12px; cursor: pointer; }
       button.secondary { background: #f1f5f9; color: #0f172a; margin-top: 6px; }
-      #status { margin-top: 10px; font-size: 11px; color: #475569; }
+      #status { margin-top: 10px; font-size: 11px; line-height: 1.4; color: #475569; }
       .hidden { display: none; }
     </style>
   </head>
   <body>
     <h1><span class="badge">AG</span> ApplyGenZ</h1>
-    <p>Auto-fill forms using your verified profile.</p>
+    <p>Click Apply, fill verified profile details, and submit.</p>
 
     <div id="login-view">
       <input id="api-url" type="url" value="http://127.0.0.1:8000/api/v1" placeholder="ApplyGenZ API URL" />
@@ -27,7 +31,11 @@
     </div>
 
     <div id="ready-view" class="hidden">
-      <button id="fill-btn">Auto-Fill This Form</button>
+      <label class="opt">
+        <input id="auto-submit" type="checkbox" checked />
+        Auto-submit when form is filled (stops if CAPTCHA/OTP)
+      </label>
+      <button id="fill-btn">Auto-Fill &amp; Apply</button>
       <button id="logout-btn" class="secondary">Sign Out</button>
     </div>
 

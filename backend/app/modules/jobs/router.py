@@ -18,12 +18,17 @@ from app.models.job import (
     JobSource,
     SourceCapability,
 )
-from app.models.user import Skill, User, UserProfile, UserSkill
+from app.models.user import Skill, User, UserProfile, UserSkill, WorkExperience
 from app.modules.auth.dependencies import get_current_user
 from app.modules.classification.service import classify_job_text, seed_career_domains
 from app.modules.job_sources.adapters import ADAPTER_REGISTRY, LIVE_ADAPTER_KEYS
 from app.modules.job_sources.registry import SOURCE_META_BY_KEY, seed_all_universal_sources
-from app.modules.relevance.engine import compute_stage2_match, evaluate_stage1_relevance
+from app.modules.relevance.engine import (
+    compute_stage2_match,
+    evaluate_stage1_relevance,
+    extract_required_experience_years,
+    is_job_expired_or_closed,
+)
 
 router = APIRouter(prefix="/jobs", tags=["Jobs & Relevance"])
 
@@ -79,7 +84,10 @@ def sync_source_jobs(db: Session, adapter_key: str) -> dict:
         if dup:
             deduplicated += 1
             continue
+        if is_job_expired_or_closed(nj.title, nj.description):
+            continue
 
+        req_exp = nj.experience_min_years or extract_required_experience_years(nj.title, nj.description)
         job = Job(
             source_id=source.id,
             external_job_id=nj.external_job_id,
@@ -88,7 +96,7 @@ def sync_source_jobs(db: Session, adapter_key: str) -> dict:
             title=nj.title,
             company=nj.company,
             description=nj.description,
-            experience_min_years=nj.experience_min_years,
+            experience_min_years=req_exp,
             employment_type=nj.employment_type,
             salary_min=nj.salary_min,
             salary_max=nj.salary_max,
@@ -158,6 +166,17 @@ def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
     profile = db.query(UserProfile).filter(UserProfile.user_id == user.id).first()
     cand_text = f"{profile.headline or ''} {profile.summary or ''} {' '.join(user_skills)}" if profile else " ".join(user_skills)
 
+    # Calculate candidate's full-time work experience in years (0.0 for freshers/students)
+    candidate_exp_years = 0.0
+    exps = db.query(WorkExperience).filter(WorkExperience.user_id == user.id).all()
+    for ex in exps:
+        if (ex.employment_type or "").lower() == "internship":
+            continue
+        if ex.start_date:
+            end_d = ex.end_date or datetime.now(timezone.utc).date()
+            candidate_exp_years += max(0.0, (end_d - ex.start_date).days / 365.25)
+    candidate_exp_years = round(candidate_exp_years, 1)
+
     # Batch-load domains, existing matches, and active jobs with relations to eliminate N+1 queries
     domain_slug_by_id = {dom.id: dom.slug for dom in db.query(CareerDomain).all()}
     existing_matches_by_job = {
@@ -187,6 +206,9 @@ def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
             job_description=job.description,
             job_domain_slug=job_dom_slug,
             job_classification_status=c_status,
+            candidate_exp_years=candidate_exp_years,
+            job_exp_min_years=job.experience_min_years or 0.0,
+            application_deadline=job.application_deadline,
         )
 
         match = existing_matches_by_job.get(job.id)
@@ -202,12 +224,12 @@ def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
             s2 = compute_stage2_match(
                 candidate_skills=user_skills,
                 candidate_text=cand_text,
-                candidate_exp_years=0.0,
+                candidate_exp_years=candidate_exp_years,
                 candidate_preferences=pref_dict,
                 job_title=job.title,
                 job_description=job.description,
                 job_skills=job_skills,
-                job_exp_min_years=job.experience_min_years,
+                job_exp_min_years=job.experience_min_years or 0.0,
                 job_work_mode=job.work_mode,
                 job_employment_type=job.employment_type,
                 job_location=job.location,
@@ -303,6 +325,7 @@ def get_job_feed(
             JobMatch.stage1_passed.is_(True),
             JobMatch.overall_score >= min_score,
             Job.status == "active",
+            (Job.application_deadline.is_(None)) | (Job.application_deadline >= datetime.now(timezone.utc)),
         )
     )
     if tab == "saved":
