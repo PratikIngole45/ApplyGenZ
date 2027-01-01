@@ -5,6 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.core.cache import get_cached_json, invalidate_prefix, set_cached_json
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import SlidingWindowRateLimiter
@@ -125,6 +126,8 @@ def sync_source_jobs(db: Session, adapter_key: str) -> dict:
     source.last_sync_at = datetime.now(timezone.utc)
     source.last_sync_status = "success"
     db.commit()
+    invalidate_prefix("sources:")
+    invalidate_prefix("feed:")
     return {"source": adapter_key, "inserted": inserted, "deduplicated": deduplicated}
 
 
@@ -245,6 +248,10 @@ def trigger_sync(
 @router.get("/sources")
 def list_job_sources(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Seed and return all registered universal job sources with capability & integration status."""
+    cache_key = "sources:all"
+    cached = get_cached_json(cache_key)
+    if cached is not None:
+        return cached
     seed_all_universal_sources(db)
     has_adzuna = bool(settings.ADZUNA_APP_ID and settings.ADZUNA_APP_KEY)
     sources = db.query(JobSource).order_by(JobSource.is_enabled.desc(), JobSource.name.asc()).all()
@@ -270,6 +277,7 @@ def list_job_sources(current_user: User = Depends(get_current_user), db: Session
                 "access_needed": (cap.notes if cap else None) or (meta.notes if meta else None),
             }
         )
+    set_cached_json(cache_key, results, ttl_seconds=300)
     return results
 
 

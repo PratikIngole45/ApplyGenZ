@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import Base, engine
+from app.core.metrics import get_p95_summary, record_latency
 from app.core.rate_limit import rate_limit_dependency
 import app.models  # noqa: F401 - register all SQLAlchemy models
 from app.modules.admin.router import router as admin_router
@@ -49,6 +50,7 @@ async def request_observability_middleware(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    record_latency(request.url.path, elapsed_ms)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -86,6 +88,16 @@ def health_check():
         "service": settings.APP_NAME,
         "env": settings.ENV,
         "database": "connected" if db_ok else "unavailable",
+    }
+
+
+@app.get(f"{settings.API_V1_PREFIX}/health/metrics", tags=["System"])
+def health_metrics():
+    from app.modules.job_sources.adapters import get_breaker_states
+
+    return {
+        "p95_latency": get_p95_summary(),
+        "circuit_breakers": get_breaker_states(),
     }
 
 

@@ -1,6 +1,7 @@
 import hashlib
 import html
 import re
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -9,6 +10,40 @@ from typing import Dict, List, Optional
 import httpx
 
 from app.modules.resume_parser.parser import KNOWN_SKILLS
+
+_BREAKER_FAILURES: Dict[str, int] = {}
+_BREAKER_OPEN_UNTIL: Dict[str, float] = {}
+_BREAKER_THRESHOLD = 3
+_BREAKER_COOLDOWN_SEC = 120.0
+
+
+def get_breaker_states() -> Dict[str, str]:
+    now = time.monotonic()
+    return {
+        k: ("open" if _BREAKER_OPEN_UNTIL.get(k, 0.0) > now else "closed")
+        for k in set(_BREAKER_FAILURES.keys()) | set(_BREAKER_OPEN_UNTIL.keys())
+    }
+
+
+def _safe_get(client: httpx.Client, url: str, source_key: str, **kwargs) -> Optional[httpx.Response]:
+    now = time.monotonic()
+    if _BREAKER_OPEN_UNTIL.get(source_key, 0.0) > now:
+        return None
+    for attempt in range(3):
+        try:
+            resp = client.get(url, **kwargs)
+            if resp.status_code < 500:
+                _BREAKER_FAILURES[source_key] = 0
+                return resp
+        except Exception:
+            pass
+        if attempt < 2:
+            time.sleep(0.4 * (2**attempt))
+    fails = _BREAKER_FAILURES.get(source_key, 0) + 1
+    _BREAKER_FAILURES[source_key] = fails
+    if fails >= _BREAKER_THRESHOLD:
+        _BREAKER_OPEN_UNTIL[source_key] = time.monotonic() + _BREAKER_COOLDOWN_SEC
+    return None
 
 
 def _strip_html(raw: str) -> str:

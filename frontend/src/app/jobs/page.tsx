@@ -71,11 +71,26 @@ export default function DiscoverJobsPage() {
 
   const saveMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/jobs/${id}/save`, { method: "POST" }),
+    onMutate: async (id: string) => {
+      const key = ["jobs-feed", tab, page, debouncedQ, workMode, empType, minScore];
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<{ items: JobFeedItem[]; total: number; page: number; total_pages: number }>(key);
+      if (prev) {
+        qc.setQueryData(key, {
+          ...prev,
+          items: prev.items.map((j) => (j.id === id ? { ...j, is_saved: !j.is_saved } : j)),
+        });
+      }
+      return { prev, key };
+    },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["jobs-feed"] });
       toast({ title: "Saved status updated", tone: "success" });
     },
-    onError: (err: Error) => toast({ title: "Could not update saved job", description: err.message, tone: "error" }),
+    onError: (err: Error, _id, ctx) => {
+      if (ctx?.prev) qc.setQueryData(ctx.key, ctx.prev);
+      toast({ title: "Could not update saved job", description: err.message, tone: "error" });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["jobs-feed"] }),
   });
 
   const applyMut = useMutation({

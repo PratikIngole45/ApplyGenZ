@@ -18,11 +18,25 @@ export default function DashboardPage() {
 
   const saveMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/jobs/${id}/save`, { method: "POST" }),
+    onMutate: async (id: string) => {
+      await qc.cancelQueries({ queryKey: ["feed-top"] });
+      const prev = qc.getQueryData<{ items: JobFeedItem[]; total: number }>(["feed-top"]);
+      if (prev) {
+        qc.setQueryData(["feed-top"], {
+          ...prev,
+          items: prev.items.map((j) => (j.id === id ? { ...j, is_saved: !j.is_saved } : j)),
+        });
+      }
+      return { prev };
+    },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["feed-top"] });
       toast({ title: "Saved status updated", tone: "success" });
     },
-    onError: (err: Error) => toast({ title: "Could not update saved job", description: err.message, tone: "error" }),
+    onError: (err: Error, _id, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["feed-top"], ctx.prev);
+      toast({ title: "Could not update saved job", description: err.message, tone: "error" });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["feed-top"] }),
   });
 
   const applyMut = useMutation({

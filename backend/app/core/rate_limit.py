@@ -4,9 +4,11 @@ from typing import Deque, Dict
 
 from fastapi import HTTPException, Request, status
 
+from app.core.cache import _get_redis
+
 
 class SlidingWindowRateLimiter:
-    """In-memory sliding-window rate limiter (uses Redis in multi-worker production)."""
+    """Sliding-window rate limiter with Redis support for multi-worker scaling and in-memory fallback."""
 
     def __init__(self, max_requests: int = 120, window_seconds: int = 60):
         self.max_requests = max_requests
@@ -22,6 +24,20 @@ class SlidingWindowRateLimiter:
         return bucket
 
     def ensure_not_limited(self, key: str) -> None:
+        r = _get_redis()
+        if r is not None:
+            try:
+                val = r.get(f"rl:{key}")
+                if val is not None and int(val) >= self.max_requests:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="Rate limit exceeded. Please retry shortly.",
+                    )
+                return
+            except HTTPException:
+                raise
+            except Exception:
+                pass
         bucket = self._prune(key)
         if len(bucket) >= self.max_requests:
             raise HTTPException(
@@ -30,6 +46,23 @@ class SlidingWindowRateLimiter:
             )
 
     def check(self, key: str) -> None:
+        r = _get_redis()
+        if r is not None:
+            try:
+                rkey = f"rl:{key}"
+                count = r.incr(rkey)
+                if count == 1:
+                    r.expire(rkey, self.window_seconds)
+                if count > self.max_requests:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="Rate limit exceeded. Please retry shortly.",
+                    )
+                return
+            except HTTPException:
+                raise
+            except Exception:
+                pass
         bucket = self._prune(key)
         if len(bucket) >= self.max_requests:
             raise HTTPException(
