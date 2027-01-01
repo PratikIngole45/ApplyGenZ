@@ -243,14 +243,18 @@ export default function SettingsPage() {
         </Card>
 
         {connectSource && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <Card className="w-full max-w-lg p-6 shadow-xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <Card className="max-h-[90dvh] w-full max-w-lg overflow-y-auto p-6 text-start shadow-xl">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-[var(--primary)]" />
                   <h3 className="text-base font-bold text-[var(--fg)]">How to Apply on {connectSource.name}</h3>
                 </div>
-                <button onClick={() => setConnectSource(null)} className="rounded-lg p-1 hover:bg-[var(--muted)]">
+                <button
+                  onClick={() => setConnectSource(null)}
+                  aria-label="Close source instructions"
+                  className="rounded-lg p-1.5 hover:bg-[var(--muted)]"
+                >
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -258,7 +262,7 @@ export default function SettingsPage() {
                 <p>
                   <strong>Status:</strong> {connectSource.status === "fetching_jobs" || connectSource.status === "connected" ? "Active & Syncing" : "External Portal (Assisted Handoff)"}
                 </p>
-                <ol className="list-decimal space-y-1.5 pl-4">
+                <ol className="list-decimal space-y-1.5 ps-4">
                   <li>Keep your resume uploaded and profile validated in <strong>Resume Manager</strong>.</li>
                   <li>Click <strong>Open {connectSource.name}</strong> below to browse or complete your application on their official site.</li>
                   <li>If you&apos;ve loaded the optional <strong>ApplyGenZ Extension</strong> in Chrome (<code className="rounded bg-[var(--muted)] px-1">chrome://extensions</code>), click it to auto-fill form fields; otherwise copy your mapped details from <strong>Auto Apply</strong>.</li>

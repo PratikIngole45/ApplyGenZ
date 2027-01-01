@@ -13,18 +13,30 @@ class SlidingWindowRateLimiter:
         self.window_seconds = window_seconds
         self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
 
-    def check(self, key: str) -> None:
+    def _prune(self, key: str) -> Deque[float]:
         now = time.monotonic()
         bucket = self._buckets[key]
         cutoff = now - self.window_seconds
         while bucket and bucket[0] < cutoff:
             bucket.popleft()
+        return bucket
+
+    def ensure_not_limited(self, key: str) -> None:
+        bucket = self._prune(key)
         if len(bucket) >= self.max_requests:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Rate limit exceeded. Please retry shortly.",
             )
-        bucket.append(now)
+
+    def check(self, key: str) -> None:
+        bucket = self._prune(key)
+        if len(bucket) >= self.max_requests:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded. Please retry shortly.",
+            )
+        bucket.append(time.monotonic())
 
 
 rate_limiter = SlidingWindowRateLimiter(max_requests=180, window_seconds=60)

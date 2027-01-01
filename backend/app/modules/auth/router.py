@@ -68,6 +68,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     client_ip = request.client.host if request.client else "unknown"
     _auth_limiter.check(f"login_ip:{client_ip}")
     email_key = f"login_fail:{payload.email.lower()}"
+    _failed_login_limiter.ensure_not_limited(email_key)
     user = (
         db.query(User)
         .filter(User.email == payload.email.lower(), User.deleted_at.is_(None))

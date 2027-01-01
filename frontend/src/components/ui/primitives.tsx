@@ -1,5 +1,6 @@
 import React from "react";
 import { clsx, type ClassValue } from "clsx";
+import { Loader2 } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
@@ -9,9 +10,18 @@ export function cn(...inputs: ClassValue[]) {
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
+  loading?: boolean;
 }
 
-export function Button({ className, variant = "primary", size = "md", ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant = "primary",
+  size = "md",
+  loading = false,
+  disabled,
+  children,
+  ...props
+}: ButtonProps) {
   const variants = {
     primary: "bg-[var(--primary)] text-[var(--primary-fg)] hover:bg-[var(--primary-hover)] shadow-[var(--shadow-sm)]",
     secondary: "bg-[var(--muted)] text-[var(--fg)] hover:bg-[var(--border)]",
@@ -20,20 +30,25 @@ export function Button({ className, variant = "primary", size = "md", ...props }
     danger: "bg-red-600 text-white hover:bg-red-700",
   };
   const sizes = {
-    sm: "h-8 px-3 text-xs",
-    md: "h-9 px-4 text-sm",
-    lg: "h-10 px-5 text-sm",
+    sm: "min-h-9 px-3 text-xs",
+    md: "min-h-10 px-4 text-sm",
+    lg: "min-h-11 px-5 text-sm",
   };
   return (
     <button
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-md)] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         sizes[size],
         className
       )}
       {...props}
-    />
+    >
+      {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+      {children}
+    </button>
   );
 }
 

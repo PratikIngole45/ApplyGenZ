@@ -1,24 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import React, { useEffect } from "react";
+import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Briefcase, CalendarClock, CheckCircle2, Layers, Moon, Sparkles, Sun } from "lucide-react";
+import { ArrowRight, Briefcase, CalendarClock, CheckCircle2, FileText, Layers, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { JobCard, JobFeedItem } from "@/components/job-card";
 import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
-import { useTheme } from "@/components/providers";
+import { useToast } from "@/components/providers";
 
 export default function DashboardPage() {
   const qc = useQueryClient();
-  const { dark, toggle } = useTheme();
+  const { toast } = useToast();
   const [statusMsg, setStatusMsg] = React.useState("");
 
   const saveMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/jobs/${id}/save`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["feed-top"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["feed-top"] });
+      toast({ title: "Saved status updated", tone: "success" });
+    },
+    onError: (err: Error) => toast({ title: "Could not update saved job", description: err.message, tone: "error" }),
   });
 
   const applyMut = useMutation({
@@ -33,9 +37,14 @@ export default function DashboardPage() {
       }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["applications"] });
-      setStatusMsg(`Application recorded (${res.application_mode.toUpperCase()} — ${res.status.replace(/_/g, " ")}).`);
+      const msg = `Application recorded (${res.application_mode.toUpperCase()} — ${res.status.replace(/_/g, " ")}).`;
+      setStatusMsg(msg);
+      toast({ title: "Application recorded", description: msg, tone: "success" });
     },
-    onError: (err: Error) => setStatusMsg(err.message),
+    onError: (err: Error) => {
+      setStatusMsg(err.message);
+      toast({ title: "Application error", description: err.message, tone: "error" });
+    },
   });
 
   /* ── Profile ── */
@@ -84,36 +93,27 @@ export default function DashboardPage() {
   /* ── Interviews ── */
   const interviews = (apps?.items || []).filter((a) => a.status === "interview_scheduled" || a.interview_at);
 
-  /* ── Reduce motion ── */
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduce) {
-      // Simple animation on mount can stay, or skip entirely
-    }
-  }, []);
-
   /* ── KPI card helpers ── */
   const completion = profile?.personal?.profile_completion_pct ?? 0;
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl space-y-7">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-5">
+      <div className="mx-auto max-w-6xl space-y-8 text-start">
+        {/* Header (flat section, leading edge aligned) */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)]">
               Welcome back{profile?.personal?.full_name ? `, ${profile.personal.full_name}` : ""}
             </h1>
             <p className="mt-1 text-sm text-[var(--muted-fg)]">
-              Access your resume-driven job feed and application tracker.
+              Your resume-matched feed and application tracker.
             </p>
           </div>
 
-          {/* Theme toggle + quick actions */}
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/resumes">
               <Button variant="outline" size="sm">
-                <Briefcase className="h-3.5 w-3.5" /> Upload Resume
+                <FileText className="h-3.5 w-3.5" /> Upload Resume
               </Button>
             </Link>
             <Link href="/jobs">
@@ -126,26 +126,15 @@ export default function DashboardPage() {
                 <Layers className="h-3.5 w-3.5" /> Bulk Apply
               </Button>
             </Link>
-            <button
-              onClick={toggle}
-              title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className={`rounded-lg p-2.5 text-[var(--muted-fg)] hover:bg-[var(--muted)] hover:text-[var(--fg)] transition ${
-                dark ? "data-[state=dark]:bg-[var(--primary)] data-[state=dark]:text-[var(--primary-fg)]"
-                : ""
-              }`}
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
           </div>
         </div>
 
-        {/* ── KPI Grid ── */}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Completion card */}
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-xs text-[var(--muted-fg)] mb-2">
+        {/* ── Flat KPI Strip (replaces 4 redundant card wrappers) ── */}
+        <div className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] bg-[var(--bg)] sm:divide-y-0 sm:divide-x lg:grid-cols-4">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted-fg)]">
               <span>Resume completion</span>
-              <Badge tone="success">Profile validated</Badge>
+              <Badge tone="success">Validated</Badge>
             </div>
             <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{completion}%</p>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--muted)]">
@@ -154,50 +143,47 @@ export default function DashboardPage() {
                 style={{ width: `${completion}%` }}
               />
             </div>
-          </Card>
+          </div>
 
-          {/* Jobs card */}
-          <Card className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between text-xs text-[var(--muted-fg)]">
               <span>Relevant jobs</span>
               <Sparkles className="h-4 w-4 text-[var(--primary)]" />
             </div>
             <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{feed?.total ?? 0}</p>
-            <p className="mt-1 text-[11px] text-[var(--muted-fg)]">Stage-1 domain filtered</p>
-          </Card>
+            <p className="mt-1 text-xs text-[var(--muted-fg)]">Stage-1 domain filtered</p>
+          </div>
 
-          {/* Applications card */}
-          <Card className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between text-xs text-[var(--muted-fg)]">
-              <span>Submitted applications</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <span>Submitted</span>
+              <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
             </div>
             <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{apps?.summary?.submitted ?? 0}</p>
-            <p className="mt-1 text-[11px] text-[var(--muted-fg)]">{apps?.summary?.total ?? 0} total tracked</p>
-          </Card>
+            <p className="mt-1 text-xs text-[var(--muted-fg)]">{apps?.summary?.total ?? 0} total tracked</p>
+          </div>
 
-          {/* Awaiting action card */}
-          <Card className="p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between text-xs text-[var(--muted-fg)]">
-              <span>Awaiting your action</span>
-              <CalendarClock className="h-4 w-4 text-amber-600" />
+              <span>Needs action</span>
+              <CalendarClock className="h-4 w-4 text-[var(--warning)]" />
             </div>
             <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{apps?.summary?.awaiting_user_action ?? 0}</p>
-            <p className="mt-1 text-[11px] text-[var(--muted-fg)]">Assisted & External handoffs</p>
-          </Card>
+            <p className="mt-1 text-xs text-[var(--muted-fg)]">Assisted & External handoffs</p>
+          </div>
         </div>
 
-        {/* ── Analytics + Profile row ── */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        {/* ── Analytics + Profile row (balanced 2-column grid) ── */}
+        <div className="grid gap-6 lg:grid-cols-2">
           {/* Activity chart */}
           <Card className="p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[var(--fg)]">Application activity</h2>
               <Link href="/applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
                 View tracker →
               </Link>
             </div>
-            <div className="h-48 w-full overflow-hidden rounded-xl bg-[var(--muted)]">
+            <div className="h-48 w-full overflow-hidden rounded-lg bg-[var(--surface)] p-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
                   <XAxis
@@ -224,7 +210,7 @@ export default function DashboardPage() {
           {/* AI Career profile */}
           <Card className="flex flex-col justify-between p-5">
             <div>
-              <h2 className="text-sm font-semibold text-[var(--fg)]">AI Career profile & interviews</h2>
+              <h2 className="text-sm font-semibold text-[var(--fg)]">Skills & interviews</h2>
               <p className="mt-1 text-xs text-[var(--muted-fg)]">
                 Verified skills powering your job feed
               </p>
@@ -262,7 +248,7 @@ export default function DashboardPage() {
         {/* ── Top matches ── */}
         <div>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[var(--fg)]">Top matches for your resume</h2>
+            <h2 className="text-base font-semibold text-[var(--fg)]">Top matches</h2>
             <Link href="/jobs" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline">
               Explore all relevant jobs <ArrowRight className="h-3.5 w-3.5" />
             </Link>

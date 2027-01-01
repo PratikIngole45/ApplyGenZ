@@ -253,8 +253,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {showGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-6 text-start shadow-xl">
             <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-xs font-bold text-white">
@@ -262,11 +262,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 <h2 className="text-base font-bold text-[var(--fg)]">How Auto-Apply Works</h2>
               </div>
-              <button onClick={dismissGuide} aria-label="Close guide" className="rounded-lg p-1 hover:bg-[var(--muted)]">
+              <button onClick={dismissGuide} aria-label="Close guide" className="rounded-lg p-1.5 hover:bg-[var(--muted)]">
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <ol className="mt-4 list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-[var(--fg-secondary)]">
+            <ol className="mt-4 list-decimal space-y-2.5 ps-4 text-xs leading-relaxed text-[var(--fg-secondary)]">
               <li>
                 <strong>Upload &amp; Validate Resume:</strong> Go to <strong>Resume Manager</strong> so ApplyGenZ extracts your skills and shows only jobs relevant to your domain.
               </li>

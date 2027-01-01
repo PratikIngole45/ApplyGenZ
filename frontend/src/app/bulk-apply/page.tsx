@@ -420,8 +420,8 @@ export default function BulkApplyPage() {
 
         {/* Edit Once Pop-up Modal */}
         {editModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <Card className="w-full max-w-2xl p-6 shadow-xl">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <Card className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto p-6 text-start shadow-xl">
               <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div>
                   <h3 className="text-base font-bold text-[var(--fg)]">Review & Edit Details Once</h3>
