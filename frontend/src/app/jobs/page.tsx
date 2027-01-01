@@ -13,11 +13,22 @@ export default function DiscoverJobsPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const initialQ = sp.get("q");
-    if (initialQ) setQ(initialQ);
+    if (initialQ) {
+      setQ(initialQ);
+      setDebouncedQ(initialQ);
+    }
   }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQ(q);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q]);
   const [workMode, setWorkMode] = useState("");
   const [empType, setEmpType] = useState("");
   const [tab, setTab] = useState<"recommended" | "latest">("recommended");
@@ -30,14 +41,18 @@ export default function DiscoverJobsPage() {
   params.set("tab", tab);
   params.set("page", String(page));
   params.set("page_size", "50");
-  if (q) params.set("q", q);
+  if (debouncedQ) params.set("q", debouncedQ);
   if (workMode) params.set("work_mode", workMode);
   if (empType) params.set("employment_type", empType);
   if (minScore > 0) params.set("min_score", String(minScore));
 
   const { data, isLoading } = useQuery({
-    queryKey: ["jobs-feed", tab, page, q, workMode, empType, minScore],
-    queryFn: () => apiFetch<{ items: JobFeedItem[]; total: number; page: number; total_pages: number }>(`/jobs/feed?${params.toString()}`),
+    queryKey: ["jobs-feed", tab, page, debouncedQ, workMode, empType, minScore],
+    queryFn: ({ signal }) =>
+      apiFetch<{ items: JobFeedItem[]; total: number; page: number; total_pages: number }>(
+        `/jobs/feed?${params.toString()}`,
+        { signal }
+      ),
   });
 
   const syncMut = useMutation({
