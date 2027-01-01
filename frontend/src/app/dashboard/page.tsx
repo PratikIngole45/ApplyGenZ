@@ -74,7 +74,7 @@ export default function DashboardPage() {
   });
 
   /* ── Feed (top 4 personalized matches) ── */
-  const { data: feed } = useQuery({
+  const { data: feed, isLoading: feedLoading } = useQuery({
     queryKey: ["feed-top"],
     queryFn: () => apiFetch<{ items: JobFeedItem[]; total: number }>("/jobs/feed?page_size=4"),
   });
@@ -116,11 +116,11 @@ export default function DashboardPage() {
         {/* Header (flat section, leading edge aligned) */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)]">
-              Welcome back{profile?.personal?.full_name ? `, ${profile.personal.full_name}` : ""}
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--fg)]">
+              Career overview
             </h1>
             <p className="mt-1 text-sm text-[var(--muted-fg)]">
-              Your resume-matched feed and application tracker.
+              {profile?.personal?.full_name ? `${profile.personal.full_name} · ` : ""}Resume-matched feed and application tracker
             </p>
           </div>
 
@@ -150,10 +150,10 @@ export default function DashboardPage() {
               <span>Resume completion</span>
               <Badge tone="success">Validated</Badge>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{completion}%</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--fg)]">{completion}%</p>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--muted)]">
               <div
-                className="h-full rounded-full bg-[var(--primary)] transition-all"
+                className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-200"
                 style={{ width: `${completion}%` }}
               />
             </div>
@@ -164,7 +164,7 @@ export default function DashboardPage() {
               <span>Relevant jobs</span>
               <Sparkles className="h-4 w-4 text-[var(--primary)]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{feed?.total ?? 0}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--fg)]">{feed?.total ?? 0}</p>
             <p className="mt-1 text-xs text-[var(--muted-fg)]">Stage-1 domain filtered</p>
           </div>
 
@@ -173,8 +173,8 @@ export default function DashboardPage() {
               <span>Submitted</span>
               <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{apps?.summary?.submitted ?? 0}</p>
-            <p className="mt-1 text-xs text-[var(--muted-fg)]">{apps?.summary?.total ?? 0} total tracked</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--fg)]">{apps?.summary?.submitted ?? 0}</p>
+            <p className="mt-1 text-xs text-[var(--muted-fg)] tabular-nums">{apps?.summary?.total ?? 0} total tracked</p>
           </div>
 
           <div className="p-4">
@@ -182,7 +182,7 @@ export default function DashboardPage() {
               <span>Needs action</span>
               <CalendarClock className="h-4 w-4 text-[var(--warning)]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[var(--fg)]">{apps?.summary?.awaiting_user_action ?? 0}</p>
+            <p className="mt-2 text-2xl font-semibold tabular-nums text-[var(--fg)]">{apps?.summary?.awaiting_user_action ?? 0}</p>
             <p className="mt-1 text-xs text-[var(--muted-fg)]">Assisted & External handoffs</p>
           </div>
         </div>
@@ -272,7 +272,13 @@ export default function DashboardPage() {
               {statusMsg}
             </div>
           )}
-          {feed?.items?.length ? (
+          {feedLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-44 animate-pulse rounded-xl border border-[var(--border)] bg-[var(--card)]" />
+              ))}
+            </div>
+          ) : feed?.items?.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {feed.items.map((job) => (
                 <JobCard

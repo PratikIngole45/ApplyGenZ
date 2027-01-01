@@ -30,6 +30,7 @@ export default function ResumesPage() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [msg, setMsg] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const { data: resumes } = useQuery({
     queryKey: ["resumes"],
     queryFn: () => apiFetch<ResumeItem[]>("/resumes"),
@@ -170,7 +171,13 @@ export default function ResumesPage() {
                       <Button variant="outline" size="sm" onClick={() => handleDownload(r.id, latest?.file_name || "resume.pdf")}>
                         <Download className="h-3.5 w-3.5" /> Download
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => deleteMut.mutate(r.id)} className="text-red-600">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${r.title}`}
+                        onClick={() => setConfirmDeleteId(r.id)}
+                        className="text-red-600"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -202,6 +209,34 @@ export default function ResumesPage() {
             title="No resumes uploaded yet"
             description="Upload a PDF or DOCX resume to unlock AI domain classification and your personalized job feed."
           />
+        )}
+
+        {confirmDeleteId && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <Card className="max-h-[90dvh] w-full max-w-sm overflow-y-auto p-5 text-start shadow-xl">
+              <h3 className="text-base font-bold text-[var(--fg)]">Delete resume?</h3>
+              <p className="mt-1.5 text-xs text-[var(--muted-fg)]">
+                This removes the resume and all its saved versions. This action cannot be undone.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setConfirmDeleteId(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={deleteMut.isPending}
+                  onClick={() => {
+                    deleteMut.mutate(confirmDeleteId, {
+                      onSuccess: () => setConfirmDeleteId(null),
+                    });
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </Card>
+          </div>
         )}
       </div>
     </AppShell>

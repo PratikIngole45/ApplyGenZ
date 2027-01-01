@@ -47,6 +47,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [hasToken, setHasToken] = useState(false);
   const [headerQuery, setHeaderQuery] = useState("");
   const [showGuide, setShowGuide] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const tok = getToken();
@@ -208,6 +223,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               />
             </form>
 
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Open command palette"
+              className="hidden items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--muted-fg)] hover:bg-[var(--muted)] hover:text-[var(--fg)] md:inline-flex"
+            >
+              <span>Quick jump</span>
+              <kbd className="rounded border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-semibold">
+                Ctrl K
+              </kbd>
+            </button>
+
             <Link
               href="/resumes"
               className="hidden items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs font-medium text-[var(--fg)] hover:bg-[var(--muted)] lg:inline-flex"
@@ -291,6 +318,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 Got It, Let&apos;s Start
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cmdOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-20"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[80dvh] w-full max-w-md overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] shadow-xl"
+          >
+            <div className="flex items-center gap-2 border-b border-[var(--border)] px-3.5 py-2.5">
+              <Search className="h-4 w-4 text-[var(--muted-fg)]" />
+              <input
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Jump to page..."
+                className="w-full bg-transparent text-sm text-[var(--fg)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setCmdOpen(false)}
+                aria-label="Close command palette"
+                className="rounded p-1 text-[var(--muted-fg)] hover:bg-[var(--muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-1.5">
+              {NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(cmdQuery.toLowerCase())).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.href}
+                    type="button"
+                    onClick={() => {
+                      setCmdOpen(false);
+                      setCmdQuery("");
+                      router.push(item.href);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm text-[var(--fg)] hover:bg-[var(--muted)]"
+                  >
+                    <Icon className="h-4 w-4 text-[var(--primary)]" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

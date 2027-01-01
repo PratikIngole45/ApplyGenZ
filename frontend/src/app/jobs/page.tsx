@@ -137,10 +137,10 @@ export default function DiscoverJobsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)]">Discover Jobs</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--fg)]">Discover jobs</h1>
               <Badge tone="purple">Stage-1 Filtered</Badge>
             </div>
-            <p className="mt-1 text-xs text-[var(--muted-fg)]">
+            <p className="mt-1 text-xs tabular-nums text-[var(--muted-fg)]">
               Showing only opportunities aligned with your verified resume, domain, and preferences ({data?.total ?? 0} jobs)
             </p>
           </div>

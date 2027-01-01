@@ -75,7 +75,7 @@ export function JobCard({
 
   return (
     <Card
-      className="p-5 transition-all hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]"
+      className="p-5 transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

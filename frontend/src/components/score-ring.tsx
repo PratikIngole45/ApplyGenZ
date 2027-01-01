@@ -3,7 +3,7 @@
 import React from "react";
 
 /* A circular progress ring showing a 0-100 match score. */
-export function ScoreRing({ score, size = 32 }: { score: number; size?: number }) {
+export function ScoreRing({ score, size = 40 }: { score: number; size?: number }) {
   const R = 15;
   const C = 2 * Math.PI * R;
   const clamped = Math.max(0, Math.min(100, Math.round(score || 0)));
@@ -11,7 +11,7 @@ export function ScoreRing({ score, size = 32 }: { score: number; size?: number }
 
   return (
     <div
-      className="relative inline-flex items-center justify-center"
+      className="relative inline-flex shrink-0 items-center justify-center"
       style={{ width: size, height: size }}
       role="img"
       aria-label={`Match score ${clamped} percent`}
@@ -35,10 +35,10 @@ export function ScoreRing({ score, size = 32 }: { score: number; size?: number }
           strokeLinecap="round"
           strokeDasharray={C}
           strokeDashoffset={off}
-          style={{ transition: "stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)" }}
+          style={{ transition: "stroke-dashoffset 250ms cubic-bezier(0.2, 0, 0, 1)" }}
         />
       </svg>
-      <span className="absolute text-[9px] font-bold text-[var(--fg)]">{clamped}%</span>
+      <span className="absolute text-[11px] font-medium tabular-nums text-[var(--fg)]">{clamped}%</span>
     </div>
   );
 }

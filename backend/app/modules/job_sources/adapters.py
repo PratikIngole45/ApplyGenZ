@@ -121,7 +121,9 @@ class RemotivePublicAdapter(BaseJobAdapter):
         url = f"https://remotive.com/api/remote-jobs?category=software-dev&limit={min(limit, 50)}"
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.get(url)
+                resp = _safe_get(client, url, self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -166,7 +168,9 @@ class ArbeitnowPublicAdapter(BaseJobAdapter):
         url = "https://www.arbeitnow.com/api/job-board-api"
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.get(url)
+                resp = _safe_get(client, url, self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -217,7 +221,9 @@ class GreenhousePublicAdapter(BaseJobAdapter):
         url = f"https://boards-api.greenhouse.io/v1/boards/{self.board_token}/jobs?content=true"
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.get(url)
+                resp = _safe_get(client, url, self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -270,7 +276,9 @@ class AdzunaAggregatorAdapter(BaseJobAdapter):
         )
         try:
             with httpx.Client(timeout=10.0) as client:
-                resp = client.get(url)
+                resp = _safe_get(client, url, self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -426,7 +434,9 @@ class RemoteOKPublicAdapter(BaseJobAdapter):
     def fetch_jobs(self, limit: int = 30) -> List[NormalizedJob]:
         try:
             with httpx.Client(timeout=15.0, headers={"User-Agent": "ApplyGenZ/1.0"}) as client:
-                resp = client.get("https://remoteok.com/api")
+                resp = _safe_get(client, "https://remoteok.com/api", self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -473,7 +483,9 @@ class HimalayasPublicAdapter(BaseJobAdapter):
     def fetch_jobs(self, limit: int = 30) -> List[NormalizedJob]:
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.get(f"https://himalayas.app/jobs/api?limit={min(limit, 50)}")
+                resp = _safe_get(client, f"https://himalayas.app/jobs/api?limit={min(limit, 50)}", self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 data = resp.json()
         except Exception:
@@ -535,11 +547,13 @@ class JSearchAggregatorAdapter(BaseJobAdapter):
                 },
             ) as client:
                 for q in queries:
-                    resp = client.get(
+                    resp = _safe_get(
+                        client,
                         "https://jsearch.p.rapidapi.com/search-v2",
+                        self.adapter_key,
                         params={"query": q},
                     )
-                    if resp.status_code == 200:
+                    if resp and resp.status_code == 200:
                         payload_data = resp.json().get("data")
                         if isinstance(payload_data, dict):
                             all_items.extend(payload_data.get("jobs") or [])
@@ -589,7 +603,9 @@ class WeWorkRemotelyRSSAdapter(BaseJobAdapter):
         url = "https://weworkremotely.com/categories/remote-programming-jobs.rss"
         try:
             with httpx.Client(timeout=15.0, follow_redirects=True) as client:
-                resp = client.get(url)
+                resp = _safe_get(client, url, self.adapter_key)
+                if not resp:
+                    return []
                 resp.raise_for_status()
                 root = ET.fromstring(resp.text)
         except Exception:

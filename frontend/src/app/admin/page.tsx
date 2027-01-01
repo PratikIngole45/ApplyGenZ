@@ -39,8 +39,8 @@ export default function AdminDashboardPage() {
     <AppShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Admin Operations Dashboard</h1>
-          <p className="text-sm text-[var(--muted-fg)]">System health, source integrations, and unclassified job review</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--fg)]">Admin operations</h1>
+          <p className="mt-1 text-sm text-[var(--muted-fg)]">System health, source integrations, and unclassified job review</p>
         </div>
 
         {error && (
@@ -51,12 +51,12 @@ export default function AdminDashboardPage() {
 
         {overview && (
           <>
-            <div className="grid gap-4 sm:grid-cols-5">
-              <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-xs text-[var(--muted-fg)]">Users</p><p className="text-2xl font-bold">{overview.total_users}</p></div>
-              <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-xs text-[var(--muted-fg)]">Total Jobs</p><p className="text-2xl font-bold">{overview.total_jobs}</p></div>
-              <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-xs text-[var(--muted-fg)]">Unclassified</p><p className="text-2xl font-bold">{overview.unclassified_jobs}</p></div>
-              <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-xs text-[var(--muted-fg)]">Applications</p><p className="text-2xl font-bold">{overview.total_applications}</p></div>
-              <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-xs text-[var(--muted-fg)]">Bulk Batches</p><p className="text-2xl font-bold">{overview.total_batches}</p></div>
+            <div className="grid grid-cols-2 divide-y divide-[var(--border)] border-y border-[var(--border)] bg-[var(--bg)] sm:grid-cols-5 sm:divide-y-0 sm:divide-x">
+              <div className="p-4"><p className="text-xs text-[var(--muted-fg)]">Users</p><p className="mt-1 text-2xl font-semibold tabular-nums">{overview.total_users}</p></div>
+              <div className="p-4"><p className="text-xs text-[var(--muted-fg)]">Total jobs</p><p className="mt-1 text-2xl font-semibold tabular-nums">{overview.total_jobs}</p></div>
+              <div className="p-4"><p className="text-xs text-[var(--muted-fg)]">Unclassified</p><p className="mt-1 text-2xl font-semibold tabular-nums">{overview.unclassified_jobs}</p></div>
+              <div className="p-4"><p className="text-xs text-[var(--muted-fg)]">Applications</p><p className="mt-1 text-2xl font-semibold tabular-nums">{overview.total_applications}</p></div>
+              <div className="p-4"><p className="text-xs text-[var(--muted-fg)]">Bulk batches</p><p className="mt-1 text-2xl font-semibold tabular-nums">{overview.total_batches}</p></div>
             </div>
 
             <div className="rounded-xl border border-[var(--border)] p-5">
