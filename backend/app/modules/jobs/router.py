@@ -3,12 +3,12 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import SlidingWindowRateLimiter
-from app.models.domain import JobPreference, UserCareerDomain
+from app.models.domain import CareerDomain, JobPreference, UserCareerDomain
 from app.models.job import (
     Job,
     JobClassification,
@@ -129,7 +129,12 @@ def sync_source_jobs(db: Session, adapter_key: str) -> dict:
 
 
 def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
-    user_domains = db.query(UserCareerDomain).filter(UserCareerDomain.user_id == user.id).all()
+    user_domains = (
+        db.query(UserCareerDomain)
+        .options(joinedload(UserCareerDomain.domain))
+        .filter(UserCareerDomain.user_id == user.id)
+        .all()
+    )
     cand_slugs = [ud.domain.slug for ud in user_domains if ud.domain]
     primary_slug = next((ud.domain.slug for ud in user_domains if ud.is_primary and ud.domain), cand_slugs[0] if cand_slugs else None)
 
@@ -140,20 +145,35 @@ def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
         "preferred_titles": prefs.preferred_titles if prefs else [],
         "excluded_industries": prefs.excluded_industries if prefs else [],
     }
-    user_skills = [us.skill.name for us in db.query(UserSkill).filter(UserSkill.user_id == user.id).all() if us.skill]
+    user_skill_rows = (
+        db.query(UserSkill)
+        .options(joinedload(UserSkill.skill))
+        .filter(UserSkill.user_id == user.id)
+        .all()
+    )
+    user_skills = [us.skill.name for us in user_skill_rows if us.skill]
     profile = db.query(UserProfile).filter(UserProfile.user_id == user.id).first()
     cand_text = f"{profile.headline or ''} {profile.summary or ''} {' '.join(user_skills)}" if profile else " ".join(user_skills)
 
-    jobs = db.query(Job).filter(Job.status == "active").all()
+    # Batch-load domains, existing matches, and active jobs with relations to eliminate N+1 queries
+    domain_slug_by_id = {dom.id: dom.slug for dom in db.query(CareerDomain).all()}
+    existing_matches_by_job = {
+        m.job_id: m for m in db.query(JobMatch).filter(JobMatch.user_id == user.id).all()
+    }
+    jobs = (
+        db.query(Job)
+        .options(
+            selectinload(Job.classifications),
+            selectinload(Job.skills).joinedload(JobSkill.skill),
+        )
+        .filter(Job.status == "active")
+        .all()
+    )
     results: List[JobMatch] = []
 
     for job in jobs:
         cls = job.classifications[0] if job.classifications else None
-        job_dom_slug = None
-        if cls and cls.domain_id:
-            from app.models.domain import CareerDomain
-            dom = db.query(CareerDomain).filter(CareerDomain.id == cls.domain_id).first()
-            job_dom_slug = dom.slug if dom else None
+        job_dom_slug = domain_slug_by_id.get(cls.domain_id) if cls and cls.domain_id else None
         c_status = cls.classification_status if cls else "unclassified"
 
         passed, exclusion_reason = evaluate_stage1_relevance(
@@ -166,7 +186,7 @@ def _recompute_matches_for_user(db: Session, user: User) -> List[JobMatch]:
             job_classification_status=c_status,
         )
 
-        match = db.query(JobMatch).filter(JobMatch.user_id == user.id, JobMatch.job_id == job.id).first()
+        match = existing_matches_by_job.get(job.id)
         if not match:
             match = JobMatch(user_id=user.id, job_id=job.id)
             db.add(match)
@@ -294,6 +314,7 @@ def get_job_feed(
 
     total = query.count()
     rows = query.offset((page - 1) * page_size).limit(page_size).all()
+    source_name_by_id = {s.id: s.name for s in db.query(JobSource).all()}
 
     items = [
         {
@@ -308,7 +329,7 @@ def get_job_feed(
             "salary_currency": job.salary_currency,
             "application_method": job.application_method,
             "original_url": job.original_url,
-            "source_name": job.source.name if job.source else "Unknown",
+            "source_name": source_name_by_id.get(job.source_id, "Unknown"),
             "posted_at": job.posted_at.isoformat() if job.posted_at else None,
             "match_score": match.overall_score,
             "matching_skills": match.matching_skills,
